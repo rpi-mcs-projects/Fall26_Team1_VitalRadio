@@ -1,0 +1,43 @@
+{
+  "input": "D:\\Fall 2026\\Modern Communcation Systems\\Project\\VitalRadio-ECSE6560/data/TinyRadTool/1m_Run04.h5",
+  "format": "tinyrad_raw",
+  "initial_reflection": {
+    "bin": 13,
+    "range_m": 1.059049444021739,
+    "score": 7.267596701046385,
+    "method": "background_power_ratio_db",
+    "status": "REFLECTION_CANDIDATE",
+    "search_min_m": 0.5,
+    "search_max_m": 6.0,
+    "notes": []
+  },
+  "breathing_candidate_bpm": 8.07717978278017,
+  "status": "WEAK_CANDIDATE",
+  "search_radius_m": 0.3271392551065644,
+  "bin": 14,
+  "range_m": 1.1405147858695652,
+  "score": 0.027016304913693445,
+  "agreeing_stable_rx": 1,
+  "receiver_count": 4,
+  "contrast_db": 6.88542467973061,
+  "jump_fraction": 0.02877877877877878,
+  "peak_energy_fraction": 0.11280789387159772,
+  "resolution_bpm": 1.2648772132691384,
+  "rx_agreement_bpm": 2.0,
+  "half_agreement_bpm": 2.5297544265382768,
+  "reason": "Periodic-motion evidence near the automatically selected reflection; independent breathing reference required. Scores are not calibrated confidence.",
+  "background_same_bin": {
+    "bin": 14,
+    "range_m": 1.1405147858695652,
+    "breathing_candidate_bpm": 14.483488011553083,
+    "score": 0.0,
+    "agreeing_stable_rx": 0,
+    "receiver_count": 4,
+    "contrast_db": null,
+    "jump_fraction": 0.0007507507507507507,
+    "peak_energy_fraction": 0.058972017448077355,
+    "resolution_bpm": 1.0180071539308697,
+    "rx_agreement_bpm": 2.0,
+    "half_agreement_bpm": 2.0360143078617394
+  }
+}

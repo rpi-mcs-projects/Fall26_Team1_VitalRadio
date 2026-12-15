@@ -1,0 +1,44 @@
+{
+  "input": "D:\\Fall 2026\\Modern Communcation Systems\\Project\\VitalRadio-ECSE6560\\data\\2m new\\t3.h5",
+  "format": "tinyrad_export",
+  "receiver_count": 4,
+  "config": {
+    "nrx": 4,
+    "units": "dBV assumed for TinyRad range graph"
+  },
+  "background": null,
+  "target": {
+    "bin": 19,
+    "range_m": 2.0359419898132427,
+    "score": -59.43267268283006,
+    "method": "export_mean_power_dbv",
+    "status": "REFLECTION_CANDIDATE",
+    "search_min_m": 0.5,
+    "search_max_m": 4.886260775551783,
+    "notes": [
+      "Static reflection peak only; cannot identify a person from this export alone."
+    ]
+  },
+  "timing": null,
+  "breathing": {
+    "status": "UNAVAILABLE",
+    "reason": "No complex slow-time radar samples or timestamps in static magnitude export.",
+    "estimate_bpm": null,
+    "windows": 0,
+    "accepted_windows": 0,
+    "acceptance_fraction": null
+  },
+  "heart": {
+    "status": "UNAVAILABLE",
+    "reason": "No complex slow-time radar samples or timestamps in static magnitude export.",
+    "estimate_bpm": null,
+    "windows": 0,
+    "accepted_windows": 0,
+    "acceptance_fraction": null
+  },
+  "limitations": [
+    "Single reflection candidate; not verified human or chest location.",
+    "Exploratory thresholds; periodic interference can pass.",
+    "No ECG used; estimates are unvalidated candidates."
+  ]
+}

@@ -1,0 +1,14 @@
+test,input_format,range_candidate_m,breathing_candidate_bpm,breathing_retained,breathing_total,heart_candidate_bpm,heart_retained,heart_total
+export1,tinyrad_export,4.886,,0,0,,0,0
+export2,tinyrad_export,4.886,,0,0,,0,0
+export3,tinyrad_export,2.036,,0,0,,0,0
+export4,tinyrad_export,4.886,,0,0,,0,0
+export_roi1,tinyrad_export,2.117,,0,0,,0,0
+export_roi2,tinyrad_export,2.199,,0,0,,0,0
+export_roi3,tinyrad_export,2.036,,0,0,,0,0
+export_roi4,tinyrad_export,2.036,,0,0,,0,0
+raw1,tinyrad_raw,1.059,,0,3,104.60947009519481,1,7
+raw2,tinyrad_raw,1.059,,0,4,,0,8
+raw3,tinyrad_raw,1.059,,0,4,,0,8
+raw4,tinyrad_raw,1.059,,0,4,,0,8
+synthetic,complex_range_npz,2.5,14.746530844583948,13,13,75.75486471118022,17,17

@@ -1,0 +1,2 @@
+center_i,center_q,radius,normalized_radial_rms,angular_coverage_deg,jacobian_condition,magnitude_p05_over_median,quality
+3319.0587245287766,-184.3694863351991,5567.1670561067585,0.3411927425575476,352.8673481495113,2.7433144788961843,0.4367810355780084,large radial residual (>20%)

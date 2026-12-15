@@ -1,0 +1,78 @@
+{
+  "input": "D:\\Fall 2026\\Modern Communcation Systems\\Project\\VitalRadio-ECSE6560\\data\\TinyRadTool\\1m_Run02.h5",
+  "format": "tinyrad_raw",
+  "receiver_count": 4,
+  "config": {
+    "N": 256.0,
+    "fs": 1000000.0,
+    "FreqStrt": 24010000000.0,
+    "FreqStop": 24240000000.0,
+    "TimUp": 0.000256,
+    "nrx": 4,
+    "nfft": 2048,
+    "adc_slots": 256,
+    "usable_adc": 255,
+    "tx_config": "TX1(20);",
+    "nominal_range_resolution_m": 0.6517227347826087,
+    "sampled_range_resolution_m": 0.6542785102131288,
+    "range_bin_spacing_m": 0.08146534184782608
+  },
+  "background": "D:\\Fall 2026\\Modern Communcation Systems\\Project\\VitalRadio-ECSE6560\\data\\TinyRadTool\\Empty_Run02.h5",
+  "target": {
+    "bin": 13,
+    "range_m": 1.059049444021739,
+    "score": 9.133046499843552,
+    "method": "background_power_ratio_db",
+    "status": "REFLECTION_CANDIDATE",
+    "search_min_m": 0.5,
+    "search_max_m": 83.42051005217391,
+    "notes": []
+  },
+  "timing": {
+    "original_frames": 1000,
+    "valid_frames": 1000,
+    "gap_count": 0,
+    "valid_duration_s": 47.54999613761902,
+    "start_s": 0.0,
+    "fs_hz": 21.14373572750049
+  },
+  "breathing": {
+    "band_bpm": [
+      6,
+      30
+    ],
+    "window_seconds": 30,
+    "step_seconds": 5,
+    "agreement_bpm": 3,
+    "min_rx": 3,
+    "windows": 4,
+    "accepted_windows": 0,
+    "acceptance_fraction": 0.0,
+    "estimate_bpm": null,
+    "consensus_only_bpm": 8.76384065259123,
+    "status": "UNAVAILABLE",
+    "reason": "No window met the exploratory cross-receiver agreement and zero-phase-jump gates."
+  },
+  "heart": {
+    "band_bpm": [
+      40,
+      200
+    ],
+    "window_seconds": 10,
+    "step_seconds": 5,
+    "agreement_bpm": 6,
+    "min_rx": 3,
+    "windows": 8,
+    "accepted_windows": 0,
+    "acceptance_fraction": 0.0,
+    "estimate_bpm": null,
+    "consensus_only_bpm": 48.82595659743128,
+    "status": "UNAVAILABLE",
+    "reason": "No window met the exploratory cross-receiver agreement and zero-phase-jump gates."
+  },
+  "limitations": [
+    "Single reflection candidate; not verified human or chest location.",
+    "Exploratory thresholds; periodic interference can pass.",
+    "No ECG used; estimates are unvalidated candidates."
+  ]
+}

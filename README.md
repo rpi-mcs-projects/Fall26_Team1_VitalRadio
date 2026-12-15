@@ -69,7 +69,7 @@ The EKG is **not an input to the radar estimator**. It is used only for evaluati
 ## 4. Repository Structure
 
 ```text
-VitalRadio-ECSE6560/
+Fall26_Team1_VitalRadio/
 ├── Simulation/                      # Mathematical models and simulations
 │   ├── fmcw_transmitter.py
 │   ├── received_signal.py
@@ -100,21 +100,20 @@ VitalRadio-ECSE6560/
 │   ├── 2m new/                     # Final 1–5 m and empty-room H5 captures
 │   └── TinyRadTool/                 # Earlier 1 m and empty-room captures
 ├── results/                        # Saved experimental and diagnostic outputs
-├── tests/
-├── VitalRadio_hardware_complete/    # Alternate/generalized exploratory pipeline
-├── VitalRadio_hardware_complete.zip
+├── requirements.txt                 # Reproduction environment
+├── reproduce_results.py             # Batch analysis and report-style figures
 └── README.md
 ```
 
-For reproducing the final report, use the four scripts in `hardware_implementation/` listed above. The earlier acquisition, harmonic, motion and generalized pipelines are retained as development experiments; their outputs should not be confused with the final reported results.
+For reproducing the final report, use the four scripts in `hardware_implementation/` listed above. Earlier acquisition, harmonic and motion scripts in `hardware_implementation/` are development experiments. The alternate hardware archive and old smoke tests are not needed for the final workflow. The tree above lists the main reproducibility files, not every file.
 
 ## 5. Installation
 
 Python 3 with NumPy, SciPy, Matplotlib, h5py and pandas is required for the workflows described below. PyUSB is additionally used by the earlier direct-USB acquisition utilities.
 
 ```bash
-git clone https://github.com/wasanaparackrama/VitalRadio-ECSE6560.git
-cd VitalRadio-ECSE6560
+git clone https://github.com/rpi-mcs-projects/Fall26_Team1_VitalRadio.git
+cd Fall26_Team1_VitalRadio
 python -m venv .venv
 ```
 
@@ -133,10 +132,25 @@ source .venv/bin/activate
 Install the dependencies:
 
 ```bash
-python -m pip install numpy scipy matplotlib h5py pandas
+python -m pip install -r requirements.txt
 ```
 
 The older hardware-specific `requirements.txt` is intended for the direct-USB development environment and does not list every dependency of the final HDF5 and EKG workflows. Processing the saved recordings does not require the physical radar or TinyRadTool.
+
+### Verified software environment
+
+| Software | Version used in the reproduction check |
+| --- | --- |
+| Python | 3.13.5 |
+| NumPy | 2.3.5 |
+| SciPy | 1.17.0 |
+| Matplotlib | 3.10.8 |
+| h5py | 3.15.1 |
+| pandas | 2.2.3 |
+
+These versions describe the reproduction environment, not necessarily the original laboratory acquisition environment. The original TinyRadTool and Vernier Graphical Analysis versions were not recorded in the supplied materials. No MATLAB installation or physical radar is required for offline analysis. For new hardware measurements, use the radar, USB cable, TinyRadTool and Vernier EKG described in Section 8.
+
+For non-interactive execution (plots are saved where supported), set `MPLBACKEND=Agg` in Bash or `$env:MPLBACKEND = "Agg"` in PowerShell. Without this setting, close interactive simulation plot windows to finish each command.
 
 ## 6. Stage 1 & 2 – Mathematical Modeling and Python Simulation
 
@@ -169,7 +183,7 @@ For an idealized 24 GHz phase model with target range 3 m, slow-time sampling ra
 | Breathing rate | 15 breaths/min | 15 breaths/min |
 | Heart rate | 72 BPM | 72 BPM |
 
-Noise experiments vary SNR from 30 to 0 dB. Static clutter and 20 mm body motion are also investigated. Low SNR and large body motion can prevent reliable peak identification. These simulations verify the signal model under controlled conditions, not human measurement accuracy.
+Noise experiments vary SNR from 30 to 0 dB; `noise_analysis.py` fixes the NumPy random seed at 42. The other documented simulation and analysis workflows are deterministic given the same inputs and parameters. Static clutter and 20 mm body motion are also investigated. Low SNR and large body motion can prevent reliable peak identification. These simulations verify the signal model under controlled conditions, not human measurement accuracy.
 
 ## 7. Stage 3 – Public FMCW Radar Dataset Evaluation
 
@@ -335,7 +349,37 @@ Estimator parameters remain unchanged across distances. Use bin 67/RX4 for the 5
 python ground_truth/ground_truth_estimation.py data/1m --output results/final/ekg_summary.csv
 ```
 
-This utility analyzes Vernier CSV exports and excludes an initial warm-up interval by default. Compare radar estimates with the corresponding independent EKG means; check the reference averaging interval if reproducing the report exactly. Any ECG-derived respiration output is exploratory, not independent breathing ground truth.
+This utility analyzes Vernier CSV exports and excludes an initial 6 s warm-up interval by default. A fresh ZIP test returned sensor means of 101.95, 103.98, 100.32 and 103.57 BPM, slightly different from the report’s 102.10, 103.90, 100.30 and 103.40 BPM. The exact report averaging convention is not documented sufficiently to reproduce those four values exactly. The batch comparison uses the published Table II means explicitly and does not feed them into the radar estimator. Any ECG-derived respiration output is exploratory, not independent breathing ground truth.
+
+### Batch reproduction and report figure index
+
+The supplied `reproduce_results.py` invokes the final scripts with the fixed bin/RX settings above. It saves each trial’s NPZ, estimator log, and a summary CSV in `results/reproduction/`. Run from the repository root:
+
+```bash
+python reproduce_results.py --first-only
+python reproduce_results.py
+```
+
+The first command runs a quick single-trial check and produces Figures 3–5 in report-style form. The second analyzes all 20 trials, produces the complete CSV and Figure 6, and calculates Table II metrics against the published EKG means. The plots are new reproductions of the analyses, not the original typeset figure files.
+
+| Report item / main result | Command or source | Expected runtime |
+| --- | --- | --- |
+| Figure 1: system pipeline | Mermaid diagram in Section 3; conceptual, no numerical computation | None |
+| Figure 2: laboratory setup | Photograph in final project report; not a generated plot | None |
+| Figure 3: differential target selection | `python reproduce_results.py --first-only` → `figure3_target_selection.png` | About 12 s for Figures 3–5 together (measured) |
+| Figure 4: phase-derived displacement | Same command → `figure4_displacement.png` | Included above |
+| Figure 5: harmonic spectrum | Same command → `figure5_phase_spectrum.png` | Included above |
+| Figure 6, Tables II–III: heart rate and distance | `python reproduce_results.py` → `figure6_heart_rate.png`, `hardware_summary.csv` | Approximately 2–5 min (estimate, not a measured full run) |
+| Section III-F: simulation | Section 6 commands | About 1–4 s each, excluding interactive display (measured) |
+| Section III-F: public dataset | Section 7 commands | About 20 s total (measured) |
+| EKG CSV analysis | Section 9, Step 5 | About 2 s (measured) |
+| Table I / IV | Hardware settings and literature comparison in Sections 8 and 10 | None |
+
+Runtime depends on computer speed, BLAS configuration and input length. See the final report and presentation PDF in the repository for the original figures; include both PDFs in the submission.
+
+### Reproduction verification and scope
+
+A fresh extraction of the supplied repository ZIP was tested using the software versions in Section 5. All six listed simulation commands, all seven public dataset scripts, the four final hardware scripts for 1 m Run 1, and the EKG utility completed. The new `--first-only` batch command also passed (BR 10.00 breaths/min, HR 102.06 BPM, 7 windows). The live organization clone, dependency installation in a brand-new virtual environment and all 20 trials have not yet been verified together. Complete those checks before claiming full reproducibility. The exact EKG averaging discrepancy is described above.
 
 ## 10. Experimental Results
 
@@ -399,7 +443,11 @@ The short-range accuracy is comparable in magnitude, but the small study size an
 
 This is an academic research prototype, not a medically validated monitoring device.
 
-## 12. References
+## 12. Code and Data Attribution
+
+The project adapts the phase-sensing method of Adib et al. [1] to the commercial 24 GHz radar. Our modifications are differential range-bin/RX selection, phase timing cleanup, robust breathing estimation, and higher-harmonic consistency plus temporal tracking. The public-data loader follows the ordering and channel selection in the dataset authors’ `readDCA1000.m` and `Data_processing.m` MATLAB reference implementations [3]; the Python implementation preserves the I/Q layout and selected virtual channels. TinyRadTool [2] is used for acquisition; the final HDF5 analysis is in our Python scripts. Welch PSD and MVDR follow the standard methods in references [5] and [6]. The supplied files do not establish a complete third-party code/license inventory; retain any original copyright and license notices and verify redistribution rights for the bundled public dataset and participant data before publication.
+
+## 13. References
 
 1. F. Adib, H. Mao, Z. Kabelac, D. Katabi, and R. C. Miller, “Smart Homes that Monitor Breathing and Heart Rate,” ACM CHI, 2015. [DOI: 10.1145/2702123.2702200](https://doi.org/10.1145/2702123.2702200).
 2. Analog Devices, *EV-TINYRAD24G User Guide*, UG-1709, 2020. [TinyRadTool](https://github.com/analogdevicesinc/TinyRadTool).

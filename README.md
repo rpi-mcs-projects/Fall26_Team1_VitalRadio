@@ -1,163 +1,200 @@
+# VitalRadio on a Commercial 24 GHz FMCW Radar
 
-# VitalRadio: Contactless Breathing and Heart-Rate Estimation Using FMCW Radar
+**Contactless Breathing and Heart-Rate Monitoring with Harmonic-Consistency Tracking**
 
-**ECSE 6560 – Modern Communication Systems**  
-Rensselaer Polytechnic Institute (RPI) | Fall 2026
+ECSE 6560 – Modern Communication Systems | Fall 2026  
+Rensselaer Polytechnic Institute (RPI)  
+Thilini Giddawa Gedara and Vindula Samaranayake
 
 ## 1. Project Overview
 
-This course project studies contactless breathing-rate and heart-rate estimation using **frequency-modulated continuous-wave (FMCW) radar**. It is a reproduction-oriented implementation of core signal-processing ideas from *Smart Homes that Monitor Breathing and Heart Rate* (Vital-Radio) by Adib et al. (2015).
+This project reproduces and adapts the core phase-sensing principle of [Vital-Radio (CHI 2015)](https://doi.org/10.1145/2702123.2702200) using the commercial Analog Devices **EV-TINYRAD24G** FMCW radar. The system estimates breathing rate (BR) and heart rate (HR) from small chest movements without attaching sensors to the subject for radar estimation.
 
-Our work has three complementary parts:
+Unlike the original Vital-Radio, which used a custom radio with 1.79 GHz bandwidth and approximately 8 cm range resolution, our radar uses only 230 MHz bandwidth and approximately 65 cm range resolution. This makes target isolation and heartbeat detection more challenging in the presence of clutter and breathing harmonics.
 
-1. **Python simulation:** Model FMCW signals, chest motion, phase changes, and vital-sign frequency estimation with known ground truth.
-2. **Existing radar dataset:** Process real, publicly available FMCW radar recordings and compare exploratory estimates against physiological reference signals.
-3. **Planned hardware experiments:** Evaluate the methods using the Analog Devices **EV-TINYRAD24G** radar and independent reference measurements.
+**Project status:** Mathematical modeling, Python simulation, public dataset evaluation, and single-subject hardware experiments at 1–5 m have been completed. At 1 m, the radar achieved a heart-rate mean absolute error (MAE) of **1.69 BPM** and median accuracy of **98.6%** against independent EKG measurements. Breathing peaks were detected at all tested distances, but breathing accuracy was not independently validated.
 
-**Project status:** The simulation scripts and an initial real-data processing pipeline have been implemented. The dataset-based results are **preliminary**; robust measurement accuracy and hardware experiments remain future work. This repository does not claim a full reproduction of the original paper's results.
+## 2. Main Contributions
 
-## 2. Project Objectives
+- Implementation of the FMCW signal-processing chain, including simulation, range processing, phase extraction and vital-sign estimation.
+- Multi-person range–angle localization using MVDR (Capon) beamforming on a public 60 GHz radar dataset.
+- Differential target selection on commercial 24 GHz radar using empty-room and person-present recordings to select both a range bin and receive antenna.
+- A harmonic-consistency heart-rate estimator that uses agreement between higher cardiac harmonics and temporal tracking instead of conventional strongest-peak detection.
+- Experimental evaluation using 20 radar recordings at distances of 1–5 m, including four runs at 1 m compared against independent Vernier EKG measurements.
 
-- Model FMCW chirp transmission, propagation delay, reflected signals, beat-signal generation, and range estimation.
-- Model breathing- and heartbeat-related chest displacement and the resulting radar phase variation.
-- Recover known breathing and heartbeat frequencies in controlled Python simulations.
-- Apply range FFT, clutter suppression, and range-angle processing to recorded FMCW radar data.
-- Extract complex I/Q signals and analyze unwrapped phase for vital-sign frequencies.
-- Compare radar-derived frequency peaks with independent reference measurements, and investigate sources of error.
-- Extend the evaluation to more recordings and the planned EV-TINYRAD24G hardware experiments.
+The harmonic-based approach is an adaptation for our hardware constraints, not a claim that harmonic-based cardiac estimation itself is new.
 
-## 3. Signal-Processing Methodology
+## 3. System Model and Processing Pipeline
+
+An FMCW radar transmits a linear chirp. The reflected signal is mixed with the transmitted signal to obtain a beat frequency, which encodes target range:
+
+- Chirp slope: `S = B / Tc`
+- Beat frequency: `fb = 2 * S * R / c`
+- Target range: `R = c * fb / (2 * S)`
+- Physical range resolution: `ΔR = c / (2 * B)`
+
+For a person at nominal range `R0`, chest displacement contains breathing and heartbeat components:
 
 ```text
-FMCW transmission and reflected signal
-                 |
-                 v
-           Beat signal
-                 |
-                 v
-             Range FFT
-                 |
-                 v
-     Target/range-angle selection
-                 |
-                 v
-      Complex I/Q phase extraction
-                 |
-                 v
-      Phase unwrapping and filtering
-                 |
-                 v
-      Frequency analysis (FFT)
-                 |
-                 v
-      Breathing / heartbeat bands
-                 |
-                 v
-      Reference-data comparison
+x(t) = AB cos(2π fB t) + AH cos(2π fH t)
+R(t) = R0 + x(t)
+φ(t) = 4π R(t) / λ
+Δx = λ Δφ / (4π)
+BR = 60 fB                 (breaths/min)
+HR = 60 fH                 (beats/min)
 ```
 
-The basic FMCW range relation is:
+A typical simulation uses breathing displacement of 2 mm and heartbeat displacement of 0.2 mm. The weaker cardiac motion is particularly susceptible to clutter, noise and breathing harmonics.
 
-- `f_beat = (2 * S * R) / c`
-- `R = (c * f_beat) / (2 * S)`
+```mermaid
+flowchart TD
+    A[Raw TinyRad HDF5 recording] --> B[Reshape IF data and remove metadata sample]
+    B --> C[DC removal, Hann window, range FFT]
+    C --> D[Select range bin and RX channel]
+    E[Empty-room recording] --> D
+    D --> F[Complex slow-time signal]
+    F --> G[Phase unwrap, gap handling, detrend and resample]
+    G --> H[Breathing band-pass filter]
+    G --> I[High-harmonic FFT and heart-candidate band]
+    H --> J[Welch PSD and robust window median]
+    I --> K[Harmonic consistency and temporal tracking]
+    J --> L[Breathing rate]
+    K --> M[Heart rate]
+    M --> N[Post-estimation evaluation]
+    O[Independent EKG reference] --> N
+```
 
-where `S` is chirp slope, `R` is range, and `c` is the speed of light.
-
-In the simplified chest-motion model:
-
-- `x(t) = A_B * cos(2π * f_B * t) + A_H * cos(2π * f_H * t)`
-- `R(t) = R0 + x(t)`
-- `φ(t) = (4 * π * R(t)) / λ`
-- `z(t) = A * exp(j * φ(t))`
-
-Here, `A_B`, `f_B` are breathing-motion amplitude and frequency; `A_H`, `f_H` are heartbeat-motion amplitude and frequency; `λ` is the radar wavelength. Estimated rates are calculated as `BR = 60 * f_B` (breaths/min) and `HR = 60 * f_H` (beats/min).
-
-The early simulation scripts test these components individually; they are not yet one fully integrated multi-chirp FMCW simulator.
+The EKG is **not an input to the radar estimator**. It is used only for evaluation after estimating heart rate.
 
 ## 4. Repository Structure
 
 ```text
 VitalRadio-ECSE6560/
-├── fmcw_transmitter.py
-├── received_signal.py
-├── beat_signal.py
-├── range_fft.py
-├── chest_motion.py
-├── phase_from_chest_motion.py
-├── vital_sign_fft.py
-├── noise_analysis.py
-├── static_clutter.py
-├── clutter_removal.py
-├── vital_sign_filtering.py
-├── body_motion.py
-├── dataset_evaluation/
+├── Simulation/                      # Mathematical models and simulations
+│   ├── fmcw_transmitter.py
+│   ├── received_signal.py
+│   ├── beat_signal.py
+│   ├── range_fft.py
+│   ├── chest_motion.py
+│   ├── phase_from_chest_motion.py
+│   ├── vital_sign_fft.py
+│   ├── noise_analysis.py
+│   ├── static_clutter.py
+│   ├── clutter_removal.py
+│   ├── vital_sign_filtering.py
+│   └── body_motion.py
+├── dataset_evaluation/              # Public 60 GHz multi-person dataset
+│   ├── data.zip
 │   ├── scripts/
-│   │   ├── load_radar_data.py
-│   │   ├── range_processing.py
-│   │   ├── target_detection.py
-│   │   ├── phase_extraction.py
-│   │   ├── vital_sign_estimation.py
-│   │   ├── reference_validation.py
-│   │   └── reference_comparison.py
-│   ├── data/             # local only; downloaded recordings are not committed
-│   │   ├── raw/          # matching radar .bin recording
-│   │   └── reference/    # two matching ECG/PCG .csv files
-│   └── results/          # diagnostic plots and summaries
-├── .gitignore
+│   └── results/
+├── hardware_implementation/         # TinyRad processing and experiments
+│   ├── select_target_h5.py          # Final pipeline: target localization
+│   ├── filter_vital_signs_h5.py     # Final pipeline: phase and filtering
+│   ├── estimate_breathing_filtered.py
+│   ├── estimate_heart_filtered.py
+│   └── ...                         # Earlier acquisition/diagnostic methods
+├── ground_truth/
+│   └── ground_truth_estimation.py   # Vernier EKG reference analysis
+├── data/
+│   ├── 1m/                         # Four EKG CSV exports and plots
+│   ├── 2m new/                     # Final 1–5 m and empty-room H5 captures
+│   └── TinyRadTool/                 # Earlier 1 m and empty-room captures
+├── results/                        # Saved experimental and diagnostic outputs
+├── tests/
+├── VitalRadio_hardware_complete/    # Alternate/generalized exploratory pipeline
+├── VitalRadio_hardware_complete.zip
 └── README.md
 ```
 
-The top-level Python files are controlled simulations. Scripts under `dataset_evaluation/scripts/` perform exploratory processing of recorded radar and reference data. The `data/` directories shown above are **local input folders** and may not appear in a fresh clone because raw recordings are excluded from Git.
+For reproducing the final report, use the four scripts in `hardware_implementation/` listed above. The earlier acquisition, harmonic, motion and generalized pipelines are retained as development experiments; their outputs should not be confused with the final reported results.
 
-## 5. Python Requirements and Running the Code
+## 5. Installation
 
-### Setup
-
-This project uses Python 3 and the following packages: **NumPy**, **SciPy**, and **Matplotlib**.
-
-Clone the repository (GitHub access is required if it is private), then install the dependencies:
+Python 3 with NumPy, SciPy, Matplotlib, h5py and pandas is required for the workflows described below. PyUSB is additionally used by the earlier direct-USB acquisition utilities.
 
 ```bash
 git clone https://github.com/wasanaparackrama/VitalRadio-ECSE6560.git
 cd VitalRadio-ECSE6560
-python -m pip install numpy scipy matplotlib
+python -m venv .venv
 ```
 
-### Run a simulation
+Activate the environment on Windows PowerShell:
 
-The simulation examples can be run independently. For instance:
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Or on Linux/macOS:
 
 ```bash
-python vital_sign_fft.py
+source .venv/bin/activate
 ```
 
-### Download and place the real radar data
-
-Download the **3 GHz bandwidth, Position 1, Recording 1** radar recording and its **two matching ECG/PCG reference CSV files** from the [Mendeley dataset](https://data.mendeley.com/datasets/684v4r8wfr/1).
-
-Create these local folders if necessary:
-
-```text
-dataset_evaluation/
-└── data/
-    ├── raw/
-    │   └── adc_3GHZ_position1_ (1).bin
-    └── reference/
-        ├── [Target 1 reference CSV from the same recording]
-        └── [Target 2 reference CSV from the same recording]
-```
-
-The bracketed CSV labels illustrate where files belong; they are **not literal filenames**. Keep the original downloaded CSV filenames and check the input paths configured in the Python scripts.
-
-Do not mix radar and reference files from different recordings or positions.
-
-Raw datasets are intentionally **not stored in this Git repository**. The scripts may require their input/output paths to be adjusted to match the local file layout.
-
-### Run the recorded-data analysis
-
-From the repository root, execute the dataset-processing scripts in sequence:
+Install the dependencies:
 
 ```bash
+python -m pip install numpy scipy matplotlib h5py pandas
+```
+
+The older hardware-specific `requirements.txt` is intended for the direct-USB development environment and does not list every dependency of the final HDF5 and EKG workflows. Processing the saved recordings does not require the physical radar or TinyRadTool.
+
+## 6. Stage 1 & 2 – Mathematical Modeling and Python Simulation
+
+The [`Simulation/`](Simulation/) directory contains 12 standalone scripts covering:
+
+| Component | Implementation |
+| --- | --- |
+| FMCW transmission, propagation and beat signal | `fmcw_transmitter.py`, `received_signal.py`, `beat_signal.py` |
+| Target range estimation | `range_fft.py` |
+| Chest motion and radar phase | `chest_motion.py`, `phase_from_chest_motion.py` |
+| Frequency estimation and band separation | `vital_sign_fft.py`, `vital_sign_filtering.py` |
+| Noise, static clutter and clutter cancellation | `noise_analysis.py`, `static_clutter.py`, `clutter_removal.py` |
+| Body movement | `body_motion.py` |
+
+Run individual simulations from the repository root:
+
+```bash
+python Simulation/fmcw_transmitter.py
+python Simulation/range_fft.py
+python Simulation/vital_sign_fft.py
+python Simulation/vital_sign_filtering.py
+python Simulation/noise_analysis.py
+python Simulation/body_motion.py
+```
+
+For an idealized 24 GHz phase model with target range 3 m, slow-time sampling rate 20 Hz and observation duration 60 s:
+
+| Vital sign | Programmed value | Recovered value |
+| --- | ---: | ---: |
+| Breathing rate | 15 breaths/min | 15 breaths/min |
+| Heart rate | 72 BPM | 72 BPM |
+
+Noise experiments vary SNR from 30 to 0 dB. Static clutter and 20 mm body motion are also investigated. Low SNR and large body motion can prevent reliable peak identification. These simulations verify the signal model under controlled conditions, not human measurement accuracy.
+
+## 7. Stage 3 – Public FMCW Radar Dataset Evaluation
+
+**Dataset:** [FMCW radar-based multi-person vital sign monitoring data](https://doi.org/10.17632/684v4r8wfr.1), Lei et al. (2024).
+
+We use Position 1, Recording 1, with 3 GHz bandwidth from a TI IWR6843ISK 60 GHz FMCW radar. The processed radar recording contains 1,200 slow-time frames at 20 Hz (60 s), 200 fast-time samples and eight selected virtual channels. Two corresponding ECG/PCG reference recordings are used for exploratory comparison.
+
+### Implementation
+
+| Script | Function |
+| --- | --- |
+| `load_radar_data.py` | Decode raw DCA1000 radar data and load reference recordings |
+| `range_processing.py` | Perform range FFT and examine clutter suppression |
+| `target_detection.py` | Generate MVDR range–angle spectrum and locate candidate targets |
+| `phase_extraction.py` | Beamform I/Q signals, compare original and mean-cancelled phase |
+| `vital_sign_estimation.py` | Filter phase and estimate breathing/heartbeat-band peaks |
+| `reference_validation.py` | Detect ECG R-wave candidates and estimate reference HR |
+| `reference_comparison.py` | Compare radar candidates with reference HR |
+
+### Run the evaluation
+
+Extract `dataset_evaluation/data.zip` into `dataset_evaluation/` so that the resulting input files are under `dataset_evaluation/data/raw/` and `dataset_evaluation/data/reference/`.
+
+```bash
+python -m zipfile -e dataset_evaluation/data.zip dataset_evaluation
 python dataset_evaluation/scripts/load_radar_data.py
 python dataset_evaluation/scripts/range_processing.py
 python dataset_evaluation/scripts/target_detection.py
@@ -167,90 +204,207 @@ python dataset_evaluation/scripts/reference_validation.py
 python dataset_evaluation/scripts/reference_comparison.py
 ```
 
-Later scripts depend on intermediate products generated by earlier steps. These scripts describe the exploratory workflow for the example recording; a fresh clone may require matching data files and adjustments to configured file paths.
+Alternatively, download matching radar and ECG/PCG files from Mendeley and preserve the filenames expected by the scripts. Do not mix recordings from different positions.
 
-## 6. Preliminary Python Simulation Results
-
-For an idealized 24 GHz radar phase simulation with a target at 3 m, 20 Hz slow-time sampling, and a 60-second observation window:
-
-| Parameter | Ground truth | Estimated |
-|---|---:|---:|
-| Breathing rate | 15 breaths/min (0.25 Hz) | 15 breaths/min |
-| Heart rate | 72 BPM (1.20 Hz) | 72 BPM |
-
-Example motion amplitudes are 2 mm (breathing) and 0.2 mm (heartbeat).
-
-Separate scripts explore noise, stationary clutter, and body movement. These results show recovery of preset frequencies in ideal simulated signals, not accuracy on real human subjects or hardware.
-
-## 7. Evaluation Using an Existing FMCW Radar Dataset
-
-**Dataset:** [FMCW radar-based multi-person vital sign monitoring data — Mendeley Data](https://data.mendeley.com/datasets/684v4r8wfr/1) (Lei et al., 2024).
-
-For the initial evaluation, we used the **3 GHz bandwidth, Position 1, Recording 1** files from a **60 GHz TI IWR6843ISK FMCW radar**.
-
-Our processed radar data contain:
-
-- **1,200 slow-time frames** over 60 seconds (20 frames/s).
-- **200 fast-time ADC samples** per processed frame.
-- **Eight selected virtual channels**.
-- Two corresponding ECG/PCG reference recordings with a documented sampling rate of **125 Hz**.
-
-### Implemented Processing
-
-- Decode the raw DCA1000 `.bin` radar recording and read both reference CSV files.
-- Perform range FFT and examine the effects of static-clutter suppression.
-- Estimate a range-angle spectrum using Minimum Variance Distortionless Response (MVDR) beamforming.
-- Detect two candidate target reflections.
-- Beamform candidate complex I/Q signals and extract unwrapped phase variations.
-- Analyze breathing- and heartbeat-band spectral peaks using filtering and FFT.
-- Detect ECG R-wave candidates in the reference recordings.
-- Compare preliminary radar heartbeat-band peaks with ECG reference measurements.
-
-### Preliminary Observations (One Recording)
+### Results
 
 | Quantity | Candidate 1 | Candidate 2 |
-|---|---:|---:|
-| MVDR angle | −22° | +38° |
+| --- | ---: | ---: |
+| Estimated angle | −22° | +38° |
 | Estimated range | 1.25 m | 1.21 m |
-| Original-phase heartbeat-band peak | 71/min | 75/min |
-| Mean-cancelled heartbeat-band peak | 66/min | 102/min |
+| Original-phase heartbeat-band peak | 71 BPM | 75 BPM |
+| Mean-cancelled heartbeat-band peak | 66 BPM | 102 BPM |
+| Tentatively matched ECG reference | 69 BPM | 102 BPM |
 
-The two reference ECG recordings yield approximately:
+![MVDR range–angle target detection](dataset_evaluation/results/target_detection.png)
 
-- **Target 1:** 102 BPM
-- **Target 2:** 69 BPM
+With the tentative subject assignment, the mean absolute difference decreased from 14.5 BPM to 1.5 BPM after complex-mean cancellation. These are exploratory results for one recording: the mapping between radar targets and reference subjects has not been independently verified. The result is not a validated multi-person accuracy claim.
 
-With tentative angle-based subject assignments, the two-person mean absolute differences are:
+See [`dataset_evaluation/results/`](dataset_evaluation/results/) for diagnostic plots and CSV summaries.
 
-- **Original-phase processing:** 14.5 BPM
-- **Mean-cancelled processing:** 1.5 BPM
+## 8. Stage 4 – Commercial 24 GHz Radar Implementation
 
-**Important limitations:** These observations are based on a single recording. The assignments between radar candidates and reference subjects have not been independently verified, and radar phase drift and artifacts may influence the extracted frequency peaks.
+### Hardware and recording setup
 
-Therefore, these comparisons represent **exploratory differences, not validated heart-rate accuracy**.
+| Component / parameter | Configuration |
+| --- | --- |
+| Radar | Analog Devices EV-TINYRAD24G |
+| Acquisition software | TinyRadTool over USB |
+| Frequency sweep | 24.01–24.24 GHz |
+| Bandwidth | 230 MHz |
+| Wavelength | Approximately 12.4 mm |
+| Antennas | 2 TX, 4 RX |
+| Chirp duration | 256 µs |
+| ADC sample rate | 1 MS/s |
+| Samples per RX | 256 (255 usable after metadata removal) |
+| Range FFT size | 2048 |
+| Physical range resolution | Approximately 65 cm |
+| FFT range-grid spacing | Approximately 8.15 cm |
+| Measured slow-time sampling | 12.4–13.2 Hz at 1–2 m; 21.2–21.4 Hz at 3–5 m |
+| Reference sensor | Vernier Go Direct EKG (200 Hz) |
 
-Breathing-rate accuracy against independent reference data has not yet been established. The dataset's 60 GHz radar hardware also differs from the 24 GHz simulation and the planned EV-TINYRAD24G experiments.
+The hardware experiments use one stationary seated subject facing the radar, four runs at each of 1, 2, 3, 4 and 5 m, and four empty-room recordings. The radar stores IF samples and timestamps in HDF5 files. Independent EKG recordings are available for the four 1 m runs.
 
-The raw radar recordings and reference CSV files must be downloaded separately from Mendeley and kept locally.
+Zero-padding provides a finer FFT range grid but **does not improve physical range resolution**.
 
-## 8. Planned Hardware Experiments and Future Work
+### 8.1 Target localization
 
-The remaining work will focus on further validation using real recorded radar data and planned hardware experiments.
+[`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. Within a search interval around the nominal subject distance, it selects the range bin and RX channel with the largest person-minus-empty increase in average range-profile magnitude (dB).
 
-- Validate target identities and improve radar phase extraction.
-- Evaluate additional dataset recordings, target positions, and distances.
-- Establish trustworthy reference breathing rates.
-- Calculate validated MAE and RMSE after confirming subject assignments and processing methods.
-- Improve robustness to static clutter, measurement noise, and body movement.
-- Configure and characterize the **EV-TINYRAD24G** FMCW radar.
-- Collect new radar measurements with independent breathing-rate and heart-rate references.
-- Investigate accuracy versus distance using the available hardware.
-- Compare the final results with the methodology and reported performance of the original Vital-Radio study.
+The selected bin represents a human-associated reflection, not necessarily the exact tape-measured distance. Multipath and coarse range resolution can shift the selected cell.
 
-Hardware differences, radar bandwidth, experimental conditions, and measurement limitations will be considered when interpreting the results.
+### 8.2 Phase extraction and filtering
 
-## 9. References
+[`filter_vital_signs_h5.py`](hardware_implementation/filter_vital_signs_h5.py) extracts the complex slow-time samples from the selected cell, keeps the longest gap-free segment, unwraps and detrends phase, and resamples onto a uniform time grid at the measured frame rate.
 
-1. F. Adib, H. Mao, Z. E. Kabelac, D. Katabi, and R. C. Miller, "Smart Homes that Monitor Breathing and Heart Rate," *Proceedings of CHI '15*, pp. 837–846, 2015.
+Fourth-order Butterworth filters, applied in forward and reverse directions, separate:
 
-2. G. Lei et al., "FMCW radar-based multi-person vital sign monitoring data," *Mendeley Data*, Version 1, 2024. https://doi.org/10.17632/684v4r8wfr.1
+- Breathing band: **0.10–0.50 Hz** (6–30 breaths/min).
+- Heart-candidate band: **0.70–3.30 Hz** (42–198 BPM).
+
+The heart-candidate band may still contain strong breathing harmonics. The script saves detrended phase and both filtered signals in an NPZ file for subsequent estimation.
+
+### 8.3 Breathing-rate estimation
+
+[`estimate_breathing_filtered.py`](hardware_implementation/estimate_breathing_filtered.py) uses Welch power spectral density (PSD) estimation with a Hann window and 50% overlap. The dominant breathing frequency is estimated in 30 s windows with a 10 s step. Outliers are removed using scaled median absolute deviation (MAD), and the robust median rate is reported.
+
+### 8.4 Harmonic-consistency heart-rate estimation
+
+[`estimate_heart_filtered.py`](hardware_implementation/estimate_heart_filtered.py) addresses the main failure observed on the commercial radar: respiratory harmonics can dominate the conventional 40–200 BPM heart-rate search band.
+
+The final estimator:
+
+1. Computes a zero-padded FFT of detrended phase in 10 s windows with a 2 s step.
+2. Detects up to 12 high-frequency peaks above 200 BPM (upper search bound 650 BPM, limited by Nyquist), with local spectral SNR of at least 4 dB.
+3. Generates candidate fundamentals by dividing each peak by harmonic orders 2–6, retaining candidates in the 40–200 BPM interval.
+4. Groups candidates within 2.5 BPM and requires support from at least two distinct peaks and harmonic orders. Agreement between the second and third harmonics is preferred.
+5. Refines the candidate using the heart-band signal, then clusters estimates across time within ±5 BPM.
+6. Ranks tracks by second/third harmonic agreement, spread, consecutive-window support and total supporting windows. Reports the median of the best track.
+
+For example, if spectral peaks occur at 204 and 306 BPM, their second- and third-harmonic interpretations both give 102 BPM: `204 / 2 = 306 / 3 = 102`. This provides evidence for a common cardiac fundamental instead of selecting a single potentially misleading peak.
+
+The reported breathing rate is diagnostic only for the heart-rate estimator. Neither EKG readings nor a presumed heart rate are used to force the selected estimate. Harmonic agreement is evidence, not a guarantee of correct HR.
+
+## 9. Reproduce the Hardware Results
+
+Run the following commands from the repository root using the final hardware recordings. The folder name `2m new` contains recordings for all five distances.
+
+### Step 1 – Select the target bin and receive antenna
+
+```bash
+python hardware_implementation/select_target_h5.py "data/2m new/Empty_Run01.h5" "data/2m new/1m_Run01.h5" --range-min 0.5 --range-max 1.5
+```
+
+Expected selection for this example: bin 17, RX1, approximately 1.385 m.
+
+### Step 2 – Extract phase and save filtered signals
+
+```bash
+python hardware_implementation/filter_vital_signs_h5.py "data/2m new/1m_Run01.h5" --bin 17 --rx 1 --save-data results/final/1m_Run01.npz --save-plot results/final/1m_Run01.png
+```
+
+### Step 3 – Estimate breathing rate
+
+```bash
+python hardware_implementation/estimate_breathing_filtered.py results/final/1m_Run01.npz
+```
+
+### Step 4 – Estimate heart rate
+
+```bash
+python hardware_implementation/estimate_heart_filtered.py results/final/1m_Run01.npz
+```
+
+Expected 1 m Run 1 results: robust BR = **10.00 breaths/min**, HR = **102.06 BPM**, seven supporting windows, 100% second/third harmonic support among the selected track's windows.
+
+For the remaining trials, replace the recording name, output filename, bin and RX as appropriate. The final report uses the following fixed selections (RX numbering is one-based):
+
+| Nominal distance | FFT bin | RX | Approximate FFT range |
+| --- | ---: | ---: | ---: |
+| 1 m | 17 | 1 | 1.39 m |
+| 2 m | 34 | 4 | 2.77 m |
+| 3 m | 34 | 4 | 2.77 m |
+| 4 m | 49 | 2 | 3.99 m |
+| 5 m | 67 | 4 | 5.46 m |
+
+Estimator parameters remain unchanged across distances. Use bin 67/RX4 for the 5 m recordings; earlier exploratory outputs used an incorrect range cell.
+
+### Step 5 – Analyze the independent EKG reference
+
+```bash
+python ground_truth/ground_truth_estimation.py data/1m --output results/final/ekg_summary.csv
+```
+
+This utility analyzes Vernier CSV exports and excludes an initial warm-up interval by default. Compare radar estimates with the corresponding independent EKG means; check the reference averaging interval if reproducing the report exactly. Any ECG-derived respiration output is exploratory, not independent breathing ground truth.
+
+## 10. Experimental Results
+
+### Heart-rate validation at 1 m
+
+| Run | Radar HR (BPM) | EKG HR (BPM) | Absolute error (BPM) | Accuracy | Supporting windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 102.06 | 102.10 | 0.04 | 99.96% | 7 |
+| 2 | 101.76 | 103.90 | 2.14 | 97.94% | 5 |
+| 3 | 104.20 | 100.30 | 3.90 | 96.11% | 9 |
+| 4 | 102.72 | 103.40 | 0.68 | 99.34% | 9 |
+
+| Metric | Result |
+| --- | ---: |
+| Mean absolute error (MAE) | **1.69 BPM** |
+| Root mean square error (RMSE) | 2.25 BPM |
+| Median absolute error | 1.41 BPM |
+| Median accuracy | **98.6%** |
+| Mean accuracy | 98.3% |
+
+Accuracy per run is defined as `100 × (1 − abs(HR_radar − HR_EKG) / HR_EKG)`.
+
+### Breathing and heart rate versus distance
+
+Each cell lists four trial estimates in order (Run 1–4). Values are from the final report.
+
+| Distance | Breathing rate (breaths/min) | Radar heart rate (BPM) |
+| --- | --- | --- |
+| 1 m | 10, 8, 13, 10 | 102.1, 101.8, 104.2, 102.7 |
+| 2 m | 10, 11, 14, 10 | 105.9, 109.8, 100.6, 129.0 |
+| 3 m | 12, 14, 12, 10 | 136.3, 117.0, 148.1, 138.2 |
+| 4 m | 8, 14, 13, 12 | 149.1, 112.5, 126.5, 144.0 |
+| 5 m | 10, 12, 15, 10 | 141.4, 106.7, 130.4, 133.1 |
+
+- A respiratory peak in the range of 8–15 breaths/min was detected in all 20 recordings. No independent respiration measurements were collected, so this shows detection, not accuracy.
+- At 2 m, three runs with at least five agreeing windows yielded 100.6–109.8 BPM; the fourth yielded 129.0 BPM. These are compared only with the same-session 1 m EKG range, not a synchronized 2 m reference.
+- Beyond 2 m, HR estimates varied widely and were supported by only 2–4 agreeing windows. Weak heartbeat reflections, clutter, multipath and spurious harmonic pairs limit reliability.
+
+### Comparison with the original Vital-Radio
+
+| Parameter | Vital-Radio (CHI 2015) | This project |
+| --- | --- | --- |
+| Radar | Custom, 5.46–7.25 GHz | Commercial, 24.01–24.24 GHz |
+| Bandwidth | 1.79 GHz | 230 MHz |
+| Range resolution | Approximately 8 cm | Approximately 65 cm |
+| HR estimator | Strongest local peak in 40–200 BPM | Higher-harmonic agreement and temporal tracking |
+| Median HR error at 1 m | 0.95 BPM | 1.41 BPM |
+| Median HR accuracy at 1 m | 98.5% | 98.6% |
+| Study size | 14 subjects, 112 tests | 1 subject, 4 EKG-compared runs |
+| HR operating range | Reported up to 8 m | Validated at 1 m; promising but inconsistent at 2 m |
+
+The short-range accuracy is comparable in magnitude, but the small study size and unsynchronized recordings do not establish statistical equivalence or superiority over the original system.
+
+## 11. Limitations and Future Work
+
+- Extend validation to more subjects and obtain synchronized EKG and independent respiration measurements at every distance.
+- Improve slow-time sampling rate so the third cardiac harmonic remains below Nyquist. At 12.4 Hz, third-harmonic tracking is limited to HR below approximately 124 BPM.
+- Improve target isolation using calibrated multi-antenna combining or beamforming.
+- Add robust body-motion rejection to the final pipeline.
+- Evaluate different orientations, dynamic environments and multiple people using the commercial radar.
+
+This is an academic research prototype, not a medically validated monitoring device.
+
+## 12. References
+
+1. F. Adib, H. Mao, Z. Kabelac, D. Katabi, and R. C. Miller, “Smart Homes that Monitor Breathing and Heart Rate,” ACM CHI, 2015. [DOI: 10.1145/2702123.2702200](https://doi.org/10.1145/2702123.2702200).
+2. Analog Devices, *EV-TINYRAD24G User Guide*, UG-1709, 2020. [TinyRadTool](https://github.com/analogdevicesinc/TinyRadTool).
+3. G. Lei et al., “FMCW radar-based multi-person vital sign monitoring data,” Mendeley Data, v1, 2024. [DOI: 10.17632/684v4r8wfr.1](https://doi.org/10.17632/684v4r8wfr.1).
+4. D. Katabi et al., “Vital signs monitoring via radio reflections,” U.S. Patent 10,746,852 B2, 2020.
+5. P. D. Welch, “The use of fast Fourier transform for the estimation of power spectra,” IEEE Transactions on Audio and Electroacoustics, 1967.
+6. J. Capon, “High-resolution frequency-wavenumber spectrum analysis,” Proceedings of the IEEE, 1969.
+7. Vernier Science Education, *Go Direct EKG Sensor (GDX-EKG) User Manual*.

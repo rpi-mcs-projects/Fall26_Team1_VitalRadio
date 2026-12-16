@@ -105,7 +105,7 @@ Fall26_Team1_VitalRadio/
 └── README.md
 ```
 
-For reproducing the final report, use the four scripts in `hardware_implementation/` listed above. Earlier acquisition, harmonic and motion scripts in `hardware_implementation/` are development experiments. The alternate hardware archive and old smoke tests are not needed for the final workflow. The tree above lists the main reproducibility files, not every file.
+To reproduce the final report results, use the four main scripts listed under `hardware_implementation/`. The remaining scripts support earlier development, data acquisition, and diagnostic experiments. The repository structure above highlights the main implementation and reproducibility files.
 
 ## 5. Installation
 
@@ -135,7 +135,7 @@ Install the dependencies:
 python -m pip install -r requirements.txt
 ```
 
-The older hardware-specific `requirements.txt` is intended for the direct-USB development environment and does not list every dependency of the final HDF5 and EKG workflows. Processing the saved recordings does not require the physical radar or TinyRadTool.
+The root `requirements.txt` contains the dependencies required for the simulation, public dataset evaluation, and hardware data analysis. Processing the saved radar recordings does not require physical radar hardware or TinyRadTool.
 
 ### Verified software environment
 
@@ -148,7 +148,7 @@ The older hardware-specific `requirements.txt` is intended for the direct-USB de
 | h5py | 3.15.1 |
 | pandas | 2.2.3 |
 
-These versions describe the reproduction environment, not necessarily the original laboratory acquisition environment. The original TinyRadTool and Vernier Graphical Analysis versions were not recorded in the supplied materials. No MATLAB installation or physical radar is required for offline analysis. For new hardware measurements, use the radar, USB cable, TinyRadTool and Vernier EKG described in Section 8.
+The software versions listed above were used for reproduction testing. Offline analysis of the recorded data does not require MATLAB or physical radar hardware. New hardware measurements require the EV-TINYRAD24G radar, a USB connection, TinyRadTool, and a Vernier EKG sensor for reference validation, as described in Section 8.
 
 For non-interactive execution (plots are saved where supported), set `MPLBACKEND=Agg` in Bash or `$env:MPLBACKEND = "Agg"` in PowerShell. Without this setting, close interactive simulation plot windows to finish each command.
 
@@ -263,7 +263,7 @@ Zero-padding provides a finer FFT range grid but **does not improve physical ran
 
 ### 8.1 Target localization
 
-[`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. Within a search interval around the nominal subject distance, it selects the range bin and RX channel with the largest person-minus-empty increase in average range-profile power expressed in dB.
+[`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. [`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. Within a search interval around the nominal subject distance, it selects the range bin and RX channel with the largest increase in the average range profile (dB) between the person-present and empty-room recordings.
 
 The selected bin represents a human-associated reflection, not necessarily the exact tape-measured distance. Multipath and coarse range resolution can shift the selected cell.
 
@@ -289,7 +289,7 @@ The heart-candidate band may still contain strong breathing harmonics. The scrip
 The final estimator:
 
 1. Computes a zero-padded FFT of detrended phase in 10 s windows with a 2 s step.
-2. Detects up to 12 high-frequency peaks above 200 BPM (upper search bound 650 BPM, limited by Nyquist), with local spectral SNR of at least 4 dB.
+2. Detects up to 12 high-frequency peaks above 200 BPM, up to the Nyquist limit, that exceed their local spectral neighborhood by at least 4 dB.
 3. Generates candidate fundamentals by dividing each peak by harmonic orders 2–6, retaining candidates in the 40–200 BPM interval.
 4. Groups candidates within 2.5 BPM and requires support from at least two distinct peaks and harmonic orders. Agreement between the second and third harmonics is preferred.
 5. Refines the candidate using the heart-band signal, then clusters estimates across time within ±5 BPM.
@@ -297,7 +297,7 @@ The final estimator:
 
 For example, if spectral peaks occur at 204 and 306 BPM, their second- and third-harmonic interpretations both give 102 BPM: `204 / 2 = 306 / 3 = 102`. This provides evidence for a common cardiac fundamental instead of selecting a single potentially misleading peak.
 
-The reported breathing rate is diagnostic only for the heart-rate estimator. Neither EKG readings nor a presumed heart rate are used to force the selected estimate. Harmonic agreement is evidence, not a guarantee of correct HR.
+Heart-rate estimation is performed independently of the breathing-rate estimate and EKG measurements. Harmonic agreement provides supporting evidence for the estimated heart rate, while EKG measurements are used only for validation.
 
 ## 9. Reproduce the Hardware Results
 

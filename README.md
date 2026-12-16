@@ -351,31 +351,30 @@ python ground_truth/ground_truth_estimation.py data/1m --output results/final/ek
 
 This utility analyzes Vernier CSV exports and excludes an initial 6 s warm-up interval by default. A fresh ZIP test returned sensor means of 101.95, 103.98, 100.32 and 103.57 BPM, slightly different from the report’s 102.10, 103.90, 100.30 and 103.40 BPM. The exact report averaging convention is not documented sufficiently to reproduce those four values exactly. The batch comparison uses the published Table II means explicitly and does not feed them into the radar estimator. Any ECG-derived respiration output is exploratory, not independent breathing ground truth.
 
-### Batch reproduction and report figure index
+### Batch Reproduction and Report Figures
 
-The supplied `reproduce_results.py` invokes the final scripts with the fixed bin/RX settings above. It saves each trial’s NPZ, estimator log, and a summary CSV in `results/reproduction/`. Run from the repository root:
+The `reproduce_results.py` script executes the final hardware processing pipeline using the selected range bins and RX channels. Generated plots, estimation logs, and CSV summaries are saved in `results/reproduction/`.
+
+Run the following commands from the repository root:
 
 ```bash
 python reproduce_results.py --first-only
 python reproduce_results.py
 ```
 
-The first command runs a quick single-trial check and produces Figures 3–5 in report-style form. The second analyzes all 20 trials, produces the complete CSV and Figure 6, and calculates Table II metrics against the published EKG means. The plots are new reproductions of the analyses, not the original typeset figure files.
+The first command processes a single hardware recording and generates Figures 3–5. The second processes all 20 hardware recordings and generates Figure 6 and the experimental summary.
 
-| Report item / main result | Command or source | Expected runtime |
+| Report figure / result | Command | Expected runtime |
 | --- | --- | --- |
-| Figure 1: system pipeline | Mermaid diagram in Section 3; conceptual, no numerical computation | None |
-| Figure 2: laboratory setup | Photograph in final project report; not a generated plot | None |
-| Figure 3: differential target selection | `python reproduce_results.py --first-only` → `figure3_target_selection.png` | About 12 s for Figures 3–5 together (measured) |
-| Figure 4: phase-derived displacement | Same command → `figure4_displacement.png` | Included above |
-| Figure 5: harmonic spectrum | Same command → `figure5_phase_spectrum.png` | Included above |
-| Figure 6, Tables II–III: heart rate and distance | `python reproduce_results.py` → `figure6_heart_rate.png`, `hardware_summary.csv` | Approximately 2–5 min (estimate, not a measured full run) |
-| Section III-F: simulation | Section 6 commands | About 1–4 s each, excluding interactive display (measured) |
-| Section III-F: public dataset | Section 7 commands | About 20 s total (measured) |
-| EKG CSV analysis | Section 9, Step 5 | About 2 s (measured) |
-| Table I / IV | Hardware settings and literature comparison in Sections 8 and 10 | None |
+| Figure 3 – Differential target selection | `python reproduce_results.py --first-only` | Approximately 12 s for Figures 3–5 |
+| Figure 4 – Phase-derived chest displacement | Same as above | Included above |
+| Figure 5 – Harmonic spectrum | Same as above | Included above |
+| Figure 6 and Tables II–III – Hardware results | `python reproduce_results.py` | Estimated 2–5 min |
+| Python simulation | Commands in Section 6 | 1–4 s per script |
+| Public dataset evaluation | Commands in Section 7 | Approximately 20 s |
+| EKG reference analysis | Section 9, Step 5 | Approximately 2 s |
 
-Runtime depends on computer speed, BLAS configuration and input length. See the final report and presentation PDF in the repository for the original figures; include both PDFs in the submission.
+The generated plots reproduce the analyses presented in the final report. 
 
 ### Reproduction verification and scope
 

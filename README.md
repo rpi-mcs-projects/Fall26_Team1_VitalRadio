@@ -22,7 +22,7 @@ Unlike the original Vital-Radio, which used a custom radio with 1.79 GHz bandwid
 - A harmonic-consistency heart-rate estimator that uses agreement between higher cardiac harmonics and temporal tracking instead of conventional strongest-peak detection.
 - Experimental evaluation using 20 radar recordings at distances of 1–5 m, including four runs at 1 m compared against independent Vernier EKG measurements.
 
-The harmonic-based approach is an adaptation for our hardware constraints, not a claim that harmonic-based cardiac estimation itself is new.
+The harmonic-based approach is adapted to address the hardware constraints of our commercial 24 GHz FMCW radar and improve heart-rate estimation in the presence of breathing harmonics.
 
 ## 3. System Model and Processing Pipeline
 
@@ -263,7 +263,7 @@ Zero-padding provides a finer FFT range grid but **does not improve physical ran
 
 ### 8.1 Target localization
 
-[`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. Within a search interval around the nominal subject distance, it selects the range bin and RX channel with the largest person-minus-empty increase in average range-profile magnitude (dB).
+[`select_target_h5.py`](hardware_implementation/select_target_h5.py) reshapes the raw IF samples into frames × 256 × 4, removes the first metadata sample of each RX block, subtracts the per-chirp mean, applies a Hann window and computes a 2048-point range FFT. Within a search interval around the nominal subject distance, it selects the range bin and RX channel with the largest person-minus-empty increase in average range-profile power expressed in dB.
 
 The selected bin represents a human-associated reflection, not necessarily the exact tape-measured distance. Multipath and coarse range resolution can shift the selected cell.
 
